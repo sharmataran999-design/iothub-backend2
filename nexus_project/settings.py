@@ -6,23 +6,29 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 
 
+
+ # Allow all hosts for development; restrict in production
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR.parent.parent / '.env')
 
-
+ALLOWED_HOSTS = ['10.84.175.111', '127.0.0.1', 'localhost', '.onrender.com']
 # Application definition
-
+DEBUG = True
+SECRET_KEY = 'django-insecure-b&6=8&6qmi=9s13usmb0^c1_6-l@4a+3fh33ac#onauhc%_ezz'
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    
     #  Our Custom Apps
-    #'fleet',
+    'fleet',
 
     'rest_framework',
     'rest_framework.authtoken', # Required for your Token Auth!
@@ -58,14 +64,15 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'nexus_project.wsgi.application'
+#WSGI_APPLICATION = 'nexus_project.wsgi.application'
+
+ASGI_APPLICATION = 'nexus_project.asgi.application'
 
 
 # Allow React (local dev) to talk to Django
 
-
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173", 
+    "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
 
@@ -93,15 +100,17 @@ DATABASES = {
 }
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
-    ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated', # Secure by default
-    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
 }
 
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer"
+    }
+}
 
 # Password validation
 
