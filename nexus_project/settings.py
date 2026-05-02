@@ -71,6 +71,8 @@ ASGI_APPLICATION = 'nexus_project.asgi.application'
 
 # Allow React (local dev) to talk to Django
 
+
+CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
