@@ -19,6 +19,7 @@ from django.db import models
 from django.utils import timezone
 from datetime import timedelta
 from .models import Device, TelemetryLog, CommandHistory
+from rest_framework.permissions import IsAuthenticated, AllowAny
 
 
 class DeviceListView(APIView):
@@ -271,33 +272,23 @@ class BlueprintSaveView(APIView):
 
         except Device.DoesNotExist:
             return Response({"error": "Device not found or unauthorized"}, status=status.HTTP_404_NOT_FOUND)
+
+
 class TelemetryIngestView(APIView):
     """
     The "Memory": Telemetry Ingestion & Storage
     Receives sensor data from connected ESP32s and stores it in TelemetryLog.
-    
-    Request body:
-    {
-        "device_id": "uuid-here",
-        "payload": [
-            {"limb_id": "temp_01", "value": 24.5},
-            {"limb_id": "humidity_01", "value": 60},
-            {"limb_id": "motor_speed", "value": 128}
-        ]
-    }
     """
-    authentication_classes = [HardwareAPIKeyAuthentication]
+    # 1. ALLOW ANYONE (the hardware) to post here without a login or API token
+    permission_classes = [AllowAny]
 
     def post(self, request):
-        # The organization is passed to us by the authentication class
-        organization = request.auth 
-        
         device_id = request.data.get('device_id')
         payload = request.data.get('payload', [])  # Array of {limb_id, value} objects
 
         try:
-            # Make sure the device actually belongs to the Organization sending the API key!
-            device = Device.objects.get(id=device_id, org=organization)
+            # 2. Find the device securely using its unguessable UUID
+            device = Device.objects.get(id=device_id)
             
             # Update the device's last seen status
             device.is_online = True
@@ -328,7 +319,7 @@ class TelemetryIngestView(APIView):
             }, status=status.HTTP_200_OK)
 
         except Device.DoesNotExist:
-            return Response({"error": "Device not found or unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "Device not found"}, status=status.HTTP_404_NOT_FOUND)
 
 
 class DeviceStatusView(APIView):
