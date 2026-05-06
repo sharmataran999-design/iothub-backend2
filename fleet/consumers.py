@@ -31,3 +31,26 @@ class DeviceConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps({
             'command': command
         }))
+
+    # The "Nervous System": Handle limb-specific commands
+    async def send_limb_command(self, event):
+        """
+        Receives a structured limb command from DeviceCommandView.
+        Routes it to the connected ESP32 via WebSocket.
+        
+        Command format:
+        {
+            "limb_id": "motor_01",
+            "type": "SPEED",
+            "value": 128
+        }
+        """
+        limb_command = event['limb_command']
+        
+        # Broadcast the limb command to the ESP32
+        await self.send(text_data=json.dumps({
+            'type': 'limb_command',
+            'payload': limb_command
+        }))
+        
+        print(f"📤 Sent limb command to {self.device_id}: {limb_command}")
