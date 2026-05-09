@@ -307,19 +307,30 @@ class TelemetryIngestView(APIView):
             # 🧠 THE MEMORY: Save each telemetry reading to the database
             from .models import TelemetryLog
             
-            saved_count = 0
+            logs_to_create = []
             for reading in payload:
                 limb_id = reading.get('limb_id')
                 value = reading.get('value')
 
                 if limb_id and value is not None:
-                    TelemetryLog.objects.create(
+                    logs_to_create.append(TelemetryLog(
                         device=device,
                         limb_id=limb_id,
                         value=float(value)
-                    )
-                    saved_count += 1
-                    print(f"📊 Telemetry saved: {device.name}[{limb_id}] = {value}")
+                    ))
+
+            saved_count = 0
+            if logs_to_create:
+                TelemetryLog.objects.bulk_create(logs_to_create)
+                saved_count = len(logs_to_create)
+                print(f"📊 Telemetry bulk saved: {saved_count} readings for {device.name}")
+                
+            # 🧹 STORAGE SAVER: Delete logs older than 2 hours to keep the Supabase DB tiny and fast
+            from datetime import timedelta
+            cleanup_threshold = timezone.now() - timedelta(hours=2)
+            deleted_count, _ = TelemetryLog.objects.filter(device=device, timestamp__lt=cleanup_threshold).delete()
+            if deleted_count > 0:
+                print(f"🧹 Cleaned up {deleted_count} old logs for {device.name}")
 
             return Response({
                 "status": "success",
@@ -588,13 +599,13 @@ class DeviceAnalyticsView(APIView):
             
             # --- 1. LATEST READINGS (For the Top Gauges) ---
             latest_readings = {}
-            # Find all unique sensors this device has logged
-            limbs = TelemetryLog.objects.filter(device=device).values_list('limb_id', flat=True).distinct()
+            # Efficiently grab the absolute newest value for each sensor in ONE query
+            latest_logs = TelemetryLog.objects.filter(device=device).order_by('limb_id', '-timestamp').distinct('limb_id')
             
-            for limb in limbs:
-                # Grab the absolute newest value for each sensor
-                latest = TelemetryLog.objects.filter(device=device, limb_id=limb).latest('timestamp')
-                latest_readings[limb] = latest.value
+            for log in latest_logs:
+                # Clean up the number for the UI (e.g. 24.5678 becomes 24.6, or 24.0 becomes 24)
+                clean_value = round(log.value, 1)
+                latest_readings[log.limb_id] = int(clean_value) if clean_value % 1 == 0 else clean_value
 
             # --- 2. COMMAND HISTORY (For the Audit Table) ---
             # Grab the last 15 commands issued to this device
