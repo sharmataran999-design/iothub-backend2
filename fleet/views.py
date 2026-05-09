@@ -338,11 +338,7 @@ class DeviceStatusView(APIView):
         try:
             device = Device.objects.get(id=device_id)
             
-            # --- THE FIX: THE RECEPTIONIST WRITES DOWN THE TIME ---
-            device.last_ping = timezone.now()
-            device.is_online = True
-            device.save(update_fields=['last_ping', 'is_online']) 
-            # ------------------------------------------------------
+            # (Removed the last_ping update here so the React dashboard doesn't accidentally mark the device as online)
 
             # Grab the current state from the config JSON
             current_state = device.config.get('pin_state', False)
