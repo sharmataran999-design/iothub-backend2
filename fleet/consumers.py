@@ -48,6 +48,23 @@ class DeviceConsumer(AsyncWebsocketConsumer):
 
             await update_db()
             
+        elif data.get('type') == 'ping':
+            @sync_to_async
+            def update_ping():
+                from .models import Device
+                from django.utils import timezone
+                try:
+                    device = Device.objects.get(id=self.device_id)
+                    device.is_online = True
+                    device.last_ping = timezone.now()
+                    device.save(update_fields=['is_online', 'last_ping'])
+                except Device.DoesNotExist:
+                    pass
+            
+            await update_ping()
+            # We don't need to broadcast pings to the frontend necessarily, but we could.
+            # Keeping it simple and just updating the DB so the device appears online.
+            
             # Broadcast it to the Raspberry Pi / ESP32
             await self.channel_layer.group_send(
                 self.device_group_name,
