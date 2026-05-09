@@ -1,5 +1,6 @@
 import json
 from channels.generic.websocket import AsyncWebsocketConsumer
+from asgiref.sync import sync_to_async
 
 class DeviceConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -22,6 +23,39 @@ class DeviceConsumer(AsyncWebsocketConsumer):
             self.channel_name
         )
         print(f"🔴 DEVICE DISCONNECTED: {self.device_id}")
+
+    async def receive(self, text_data):
+        data = json.loads(text_data)
+        
+        # This is the fast lane. It listens for commands from your React website.
+        # When a command arrives, it must update the Supabase database before broadcasting.
+        if data.get('type') == 'limb_command':
+            payload = data.get('payload', {})
+            
+            @sync_to_async
+            def update_db():
+                from .models import Device
+                try:
+                    device = Device.objects.get(id=self.device_id)
+                    # Update the database
+                    if payload.get('type') == 'SWITCH':
+                        device.config['pin_state'] = bool(payload.get('value'))
+                    else:
+                        device.config['pin_state'] = True
+                    device.save()
+                except Device.DoesNotExist:
+                    pass
+
+            await update_db()
+            
+            # Broadcast it to the Raspberry Pi / ESP32
+            await self.channel_layer.group_send(
+                self.device_group_name,
+                {
+                    'type': 'send_limb_command',
+                    'limb_command': payload
+                }
+            )
 
     # This function is triggered by your Django Views when Taran clicks the button
     async def send_command(self, event):
