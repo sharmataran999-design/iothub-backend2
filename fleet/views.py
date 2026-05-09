@@ -9,7 +9,7 @@ from django.conf import settings
 from django.http import HttpResponse
 import socket
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from rest_framework.permissions import IsAuthenticated
@@ -333,6 +333,7 @@ class TelemetryIngestView(APIView):
 
 class DeviceStatusView(APIView):
     # No JWT needed for the hardware
+    permission_classes = [AllowAny]
     def get(self, request, device_id):
         try:
             device = Device.objects.get(id=device_id)
