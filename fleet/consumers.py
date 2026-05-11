@@ -27,8 +27,7 @@ class DeviceConsumer(AsyncWebsocketConsumer):
     async def receive(self, text_data):
         data = json.loads(text_data)
         
-        # This is the fast lane. It listens for commands from your React website.
-        # When a command arrives, it must update the Supabase database before broadcasting.
+        # --- 1. HANDLE HARDWARE COMMANDS (Button Clicks) ---
         if data.get('type') == 'limb_command':
             payload = data.get('payload', {})
             
@@ -37,7 +36,6 @@ class DeviceConsumer(AsyncWebsocketConsumer):
                 from .models import Device
                 try:
                     device = Device.objects.get(id=self.device_id)
-                    # Update the database
                     if payload.get('type') == 'SWITCH':
                         device.config['pin_state'] = bool(payload.get('value'))
                     else:
@@ -48,6 +46,16 @@ class DeviceConsumer(AsyncWebsocketConsumer):
 
             await update_db()
             
+            # ✅ MOVED HERE: Broadcast it down to the Raspberry Pi / ESP32
+            await self.channel_layer.group_send(
+                self.device_group_name,
+                {
+                    'type': 'send_limb_command',
+                    'limb_command': payload
+                }
+            )
+            
+        # --- 2. HANDLE HEARTBEAT PINGS ---
         elif data.get('type') == 'ping':
             @sync_to_async
             def update_ping():
@@ -62,17 +70,10 @@ class DeviceConsumer(AsyncWebsocketConsumer):
                     pass
             
             await update_ping()
-            # We don't need to broadcast pings to the frontend necessarily, but we could.
-            # Keeping it simple and just updating the DB so the device appears online.
-            
+            # ✅ STOP HERE. Do not broadcast pings back to the hardware.
+            return
             # Broadcast it to the Raspberry Pi / ESP32
-            await self.channel_layer.group_send(
-                self.device_group_name,
-                {
-                    'type': 'send_limb_command',
-                    'limb_command': payload
-                }
-            )
+            
 
     # This function is triggered by your Django Views when Taran clicks the button
     async def send_command(self, event):
