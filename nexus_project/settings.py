@@ -71,7 +71,7 @@ TEMPLATES = [
 # WSGI_APPLICATION = 'nexus_project.wsgi.application'
 ASGI_APPLICATION = 'nexus_project.asgi.application'
 
-# Allow React (local dev & deployed on Vercel) to talk to Django
+# Allow React (local dev, production Vercel, and preview Vercel URLs) to talk to Django
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     "https://iothub-frontend-six.vercel.app",
@@ -79,8 +79,13 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://iothub-frontend.*\.vercel\.app$",
+]
+
 CSRF_TRUSTED_ORIGINS = [
     "https://iothub-frontend-six.vercel.app",
+    "https://*.vercel.app",
     "https://iothub-backend2-1.onrender.com",
 ]
 
